@@ -97,6 +97,8 @@ Example:
 
 **When reporting delivered**, pass `delivered_at` as ISO datetime **with timezone offset** from the airline (e.g. `2026-09-30T14:20:00+02:00`) so the customer email shows destination local time.
 
+Customers read the same rows through `GET /api/public/awb-status` ([public AWB status](public-awb-status.md)). That route does not call airlines and does not send email. `last_synced_at` is `tracking_checked_at`, stamped here on every check.
+
 **Suggested daily flow (08:00 Asia/Bangkok):**
 
 1. `list_awbs_to_track({ days: 30 })` — use `days: 3650` to include old backlog; clear with `send_email: false`

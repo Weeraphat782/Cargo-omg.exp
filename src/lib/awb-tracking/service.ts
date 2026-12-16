@@ -15,6 +15,7 @@ import {
   type TrackingDeps,
   type TrackingStatus,
 } from './core';
+import { buildPublicAwbStatus, publicInputFromRow } from './public-status';
 
 const QUOTATION_TRACKING_SELECT =
   'id, quotation_no, awb_number, opportunity_id, carrier_code, carrier_code_manual, tracking_status, delivered_at, delivered_local_offset, delivery_notify_emails, customer_user_id, destination, requested_destination, customer_name, company_name, consignee_name, booking_details, chargeable_weight, is_chargeable_weight_manual, manual_chargeable_weight, pallets, booking_air_freight, awb_origin, awb_destination, created_at';
@@ -550,4 +551,33 @@ export async function updateAwbNumber(input: { omg_number: string; awb_number: s
     carrier_code: carrier,
     delivered_reset: hadDelivered,
   };
+}
+
+/** Read-only public status. Looks up a booking AWB only — does not call airlines or send email. */
+export async function getPublicAwbStatus(digits: string, display: string) {
+  const supabase = getSupabaseServerClient();
+  if (!supabase) throw new Error('Server configuration error.');
+
+  const { data, error } = await supabase
+    .from('quotations')
+    .select(
+      `id, tracking_status, tracking_checked_at, delivered_at, awb_origin, awb_destination,
+       destination, requested_destination, pallets, total_actual_weight, booking_air_freight, booking_details`
+    )
+    .eq('awb_normalized', digits)
+    .order('created_at', { ascending: false })
+    .limit(1);
+  if (error) throw new Error(error.message);
+  const row = data?.[0] as Record<string, unknown> | undefined;
+  if (!row?.id) return null;
+
+  const { data: history, error: histErr } = await supabase
+    .from('tracking_history')
+    .select('status, checked_at, created_at')
+    .eq('quotation_id', row.id as string)
+    .order('checked_at', { ascending: false })
+    .limit(100);
+  if (histErr) throw new Error(histErr.message);
+
+  return buildPublicAwbStatus(publicInputFromRow(display, row, history ?? []));
 }
