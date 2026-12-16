@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath, revalidateTag } from 'next/cache';
-import { createClient } from '@supabase/supabase-js';
 import { triggerMarketingRebuild } from '@/lib/trigger-marketing-rebuild';
 import { marketingUrl } from '@/lib/site';
+import { getSupabaseServerClient } from '@/lib/supabase/server';
 
 function revalidateNewsroomAfterPublish(slug: string) {
   revalidateTag('news:list');
@@ -17,13 +17,6 @@ function revalidateNewsroomAfterPublish(slug: string) {
  * Called by the OMG Social Media Agent to publish a news article.
  * Protected by Bearer token (OMG_AGENT_TOKEN env var).
  */
-
-function getSupabaseAdmin() {
-  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) throw new Error('Supabase credentials not configured');
-  return createClient(url, key);
-}
 
 export async function POST(req: NextRequest) {
   // ── Auth check ──────────────────────────────────────────────
@@ -64,8 +57,14 @@ export async function POST(req: NextRequest) {
   // ── Build slug (ensure unique by appending timestamp if needed) ──
   const finalSlug = slug.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/^-|-$/g, '');
 
-  // ── Insert into news_articles ────────────────────────────────
-  const supabase = getSupabaseAdmin();
+  // Service role bypasses RLS. Do not fall back to the anon key.
+  const supabase = getSupabaseServerClient();
+  if (!supabase) {
+    return NextResponse.json(
+      { error: 'SUPABASE_SERVICE_ROLE_KEY is not configured' },
+      { status: 500 },
+    );
+  }
 
   const { data, error } = await supabase
     .from('news_articles')

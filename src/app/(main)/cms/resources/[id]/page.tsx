@@ -66,7 +66,13 @@ export default function CmsResourceFormPage() {
             const formData = new FormData();
             formData.append('file', file);
             formData.append('folder', 'resources');
-            const res = await fetch('/api/cms/upload', { method: 'POST', body: formData });
+            const { data: sessionData } = await supabase.auth.getSession();
+            const token = sessionData.session?.access_token;
+            const res = await fetch('/api/cms/upload', {
+                method: 'POST',
+                body: formData,
+                headers: token ? { Authorization: `Bearer ${token}` } : {},
+            });
             const data = await res.json();
             if (res.ok) {
                 if (type === 'image') {

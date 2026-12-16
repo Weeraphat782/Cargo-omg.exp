@@ -1,8 +1,27 @@
+import { timingSafeEqual } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { requireStaffApiUser } from '@/lib/api-auth';
 import { uploadToR2 } from '@/lib/r2';
+
+function agentTokenOk(request: NextRequest): boolean {
+    const expected = process.env.OMG_AGENT_TOKEN;
+    if (!expected) return false;
+    const header = request.headers.get('authorization') || '';
+    const token = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : '';
+    if (!token) return false;
+    const a = Buffer.from(token);
+    const b = Buffer.from(expected);
+    if (a.length !== b.length) return false;
+    return timingSafeEqual(a, b);
+}
 
 export async function POST(request: NextRequest) {
     try {
+        if (!agentTokenOk(request)) {
+            const auth = await requireStaffApiUser(request);
+            if (!auth.ok) return auth.response;
+        }
+
         const formData = await request.formData();
         const file = formData.get('file') as File | null;
         const folder = formData.get('folder') as string || 'uploads';
