@@ -31,6 +31,9 @@ Validation: 3-digit airline prefix + 8-digit serial. The last digit must equal t
   "pieces": 77,
   "pieces_text": "72 cartons / 5 pallets",
   "weight_kg": 1000,
+  "shipper_name": "HYPERSEEDS CO.,LTD",
+  "consignee_name": "Medicroots GmbH",
+  "omg_ref": "OMG12030",
   "milestones": [
     { "key": "booked", "label": "Booked", "done": true, "time": "2026-12-14T02:00:00.000Z", "location_code": "BKK", "location_name": null },
     { "key": "received", "label": "Received", "done": false, "time": null, "location_code": "BKK", "location_name": null },
@@ -51,7 +54,9 @@ Validation: 3-digit airline prefix + 8-digit serial. The last digit must equal t
 
 `origin`, `destination`, and `final_destination` are `{ "code": string|null, "name": string|null }`. `final_destination` is `null` when there is no distinct onward airport.
 
-`flight`, `pieces`, `pieces_text`, `weight_kg`, milestone `time`, and `last_synced_at` are `null` when that fact is not stored.
+`flight`, `pieces`, `pieces_text`, `weight_kg`, `shipper_name`, `consignee_name`, `omg_ref`, milestone `time`, and `last_synced_at` are `null` when that fact is not stored.
+
+`omg_ref` is the quotation number, `OMG` plus digits. Stored numbers are 5 digits (`OMG12030`), not padded to 6.
 
 `history` is newest first, at most 40 events.
 
@@ -111,6 +116,9 @@ Database unavailable.
 | `flight` | `booking_air_freight.flight_no` when it looks like `TG970` |
 | `pieces` / `pieces_text` | Stored piece description such as `72 cartons / 5 pallets`, else pallet count (`5 pallets`) |
 | `weight_kg` | Actual kg from pallets, else `total_actual_weight`, else booking net weight. Chargeable weight is never returned |
+| `shipper_name` | `booking_details.shipper` when staff saved one, else `customer_name`, else `company_name`. `TBC` / `N/A` is skipped |
+| `consignee_name` | `consignee_name`, else `booking_details.consignee` when that value is a name. A pasted address or email is not used |
+| `omg_ref` | `quotation_no` when it matches `OMG` plus 4–8 digits |
 | `milestones[].time` | Earliest `tracking_history.checked_at` for that status. Delivered uses `delivered_at` when that is earlier |
 | `milestones[].location_*` | Origin for booked / received / departed. Airline destination for arrived / delivered. Not a scan location |
 | `history` | `tracking_history` status and time only |
@@ -133,7 +141,7 @@ Internal status map:
 
 History `location_code`, `location_name`, and `flight` are always `null`. Per-event station and flight are not stored. Airline free text is not returned, because it can name a shipper or consignee.
 
-Not returned: prices, rates, chargeable weight, customer / shipper / consignee names, contacts, documents, quotation numbers, raw airline text.
+Not returned: prices, rates, chargeable weight, contacts (email, phone), documents, raw airline text. Shipper, consignee, and the OMG number are the only party fields.
 
 ## CORS
 

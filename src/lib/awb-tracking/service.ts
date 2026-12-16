@@ -561,8 +561,9 @@ export async function getPublicAwbStatus(digits: string, display: string) {
   const { data, error } = await supabase
     .from('quotations')
     .select(
-      `id, tracking_status, tracking_checked_at, delivered_at, awb_origin, awb_destination,
-       destination, requested_destination, pallets, total_actual_weight, booking_air_freight, booking_details`
+      `id, quotation_no, tracking_status, tracking_checked_at, delivered_at, awb_origin, awb_destination,
+       destination, requested_destination, customer_name, company_name, consignee_name,
+       pallets, total_actual_weight, booking_air_freight, booking_details`
     )
     .eq('awb_normalized', digits)
     .order('created_at', { ascending: false })

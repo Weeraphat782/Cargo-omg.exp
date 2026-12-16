@@ -56,6 +56,9 @@ export type PublicAwbFound = {
   pieces: number | null;
   pieces_text: string | null;
   weight_kg: number | null;
+  shipper_name: string | null;
+  consignee_name: string | null;
+  omg_ref: string | null;
   milestones: PublicMilestone[];
   history: PublicHistoryEvent[];
   last_synced_at: string | null;
@@ -85,6 +88,12 @@ export type PublicAwbInput = {
   booking_pieces_text: string | null;
   booking_packaging: string | null;
   booking_net_weight: number | null;
+  booking_shipper: string | null;
+  booking_consignee: string | null;
+  customer_name: string | null;
+  company_name: string | null;
+  consignee_name: string | null;
+  quotation_no: string | null;
   history: PublicAwbHistoryRow[];
 };
 
@@ -327,6 +336,40 @@ function str(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
+const PARTY_PLACEHOLDER = /^(tbc|tba|n\/?a|na|-+|\.+|—|–|x)$/i;
+
+/** Full party name. Drops blanks, TBC, and contact blobs (email or a pasted address). */
+export function publicPartyName(value: string | null | undefined): string | null {
+  const t = value?.replace(/\s+/g, ' ').trim() ?? '';
+  if (!t || PARTY_PLACEHOLDER.test(t) || t.includes('@') || t.length > 80) return null;
+  return t;
+}
+
+/** quotations.quotation_no. Live values are OMG plus 5 digits, e.g. OMG12030. */
+export function publicOmgRef(value: string | null | undefined): string | null {
+  const t = value?.trim().toUpperCase() ?? '';
+  return /^OMG\d{4,8}$/.test(t) ? t : null;
+}
+
+export function publicShipperName(input: {
+  booking_shipper: string | null;
+  customer_name: string | null;
+  company_name: string | null;
+}): string | null {
+  return (
+    publicPartyName(input.booking_shipper) ??
+    publicPartyName(input.customer_name) ??
+    publicPartyName(input.company_name)
+  );
+}
+
+export function publicConsigneeName(input: {
+  consignee_name: string | null;
+  booking_consignee: string | null;
+}): string | null {
+  return publicPartyName(input.consignee_name) ?? publicPartyName(input.booking_consignee);
+}
+
 function num(value: unknown): number | null {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
   if (typeof value === 'string' && value.trim() && Number.isFinite(Number(value))) return Number(value);
@@ -366,6 +409,12 @@ export function publicInputFromRow(
     booking_pieces_text: str(details?.numberOfPieces),
     booking_packaging: str(details?.packaging),
     booking_net_weight: num(details?.netWeight),
+    booking_shipper: str(details?.shipper),
+    booking_consignee: str(details?.consignee),
+    customer_name: str(row.customer_name),
+    company_name: str(row.company_name),
+    consignee_name: str(row.consignee_name),
+    quotation_no: str(row.quotation_no),
     history: historyRows.map((item) => {
       const h = item && typeof item === 'object' ? (item as Record<string, unknown>) : {};
       return {
@@ -474,6 +523,9 @@ export function buildPublicAwbStatus(input: PublicAwbInput): PublicAwbFound {
     pieces,
     pieces_text,
     weight_kg,
+    shipper_name: publicShipperName(input),
+    consignee_name: publicConsigneeName(input),
+    omg_ref: publicOmgRef(input.quotation_no),
     milestones,
     history: history.slice(0, PUBLIC_HISTORY_LIMIT),
     last_synced_at: toIso(input.tracking_checked_at),

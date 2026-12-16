@@ -94,6 +94,12 @@ const base = (overrides: Partial<PublicAwbInput> = {}): PublicAwbInput => ({
   booking_pieces_text: '72 cartons / 5 pallets',
   booking_packaging: 'carton',
   booking_net_weight: null,
+  booking_shipper: null,
+  booking_consignee: null,
+  customer_name: 'Siranon Kakham',
+  company_name: 'HYPERSEEDS CO.,LTD',
+  consignee_name: 'Medicroots GmbH',
+  quotation_no: 'OMG12030',
   history: [
     { status: 'booked', checked_at: '2026-12-14T02:00:00.000Z', created_at: null },
     { status: 'in_transit', checked_at: '2026-12-15T01:00:00.000Z', created_at: null },
@@ -114,6 +120,9 @@ assert.equal(body.flight, 'TG970');
 assert.equal(body.pieces, 77);
 assert.equal(body.pieces_text, '72 cartons / 5 pallets');
 assert.equal(body.weight_kg, 1200);
+assert.equal(body.shipper_name, 'Siranon Kakham');
+assert.equal(body.consignee_name, 'Medicroots GmbH');
+assert.equal(body.omg_ref, 'OMG12030');
 assert.equal(body.last_synced_at, '2026-12-15T01:00:00.000Z');
 assert.deepEqual(
   body.milestones.map((m) => m.key),
@@ -212,6 +221,35 @@ assert.equal(many.history.length, PUBLIC_HISTORY_LIMIT);
 assert.equal(many.history[0].time > many.history[many.history.length - 1].time, true);
 assert.equal(many.milestones.find((m) => m.key === 'departed')?.time, '2026-01-01T00:00:00.000Z');
 
+const explicitShipper = buildPublicAwbStatus(
+  base({
+    booking_shipper: 'World Pharma Solutions Co.,Ltd',
+    customer_name: 'TBC',
+    company_name: 'Lagom Pharmatech S.R.O.',
+    consignee_name: null,
+    booking_consignee: 'CZW PHARMA s.r.o.',
+    quotation_no: 'omg11043',
+  })
+);
+assert.equal(explicitShipper.shipper_name, 'World Pharma Solutions Co.,Ltd');
+assert.equal(explicitShipper.consignee_name, 'CZW PHARMA s.r.o.');
+assert.equal(explicitShipper.omg_ref, 'OMG11043');
+
+const companyFallback = buildPublicAwbStatus(
+  base({
+    booking_shipper: null,
+    customer_name: 'TBC',
+    company_name: 'HYPERSEEDS CO.,LTD',
+    consignee_name: '',
+    booking_consignee:
+      'Unter Sagi 6, CH-6362 Stansstad, Switzerland. Tel +41 41 340 05 55, cannabis@pharmaserv.com. EORI CHE-103.608.948',
+    quotation_no: 'not-an-omg',
+  })
+);
+assert.equal(companyFallback.shipper_name, 'HYPERSEEDS CO.,LTD');
+assert.equal(companyFallback.consignee_name, null);
+assert.equal(companyFallback.omg_ref, null);
+
 const leaked = publicInputFromRow(
   '217-11300004',
   {
@@ -238,7 +276,9 @@ const leaked = publicInputFromRow(
 );
 const publicBody = buildPublicAwbStatus(leaked);
 const serialized = JSON.stringify(publicBody);
-for (const secret of ['Secret Customer', 'ACME', 'Secret Shipper', 'a@b.com', '12345', 'chargeable', 'raw_text']) {
+assert.equal(publicBody.shipper_name, 'Secret Shipper');
+assert.equal(publicBody.consignee_name, 'ACME GmbH');
+for (const secret of ['a@b.com', '12345', 'chargeable', 'raw_text', 'cannabis@']) {
   assert.equal(serialized.includes(secret), false, secret);
 }
 assert.equal(publicBody.weight_kg, 80);
@@ -246,6 +286,7 @@ assert.equal(publicBody.flight, 'TG970');
 assert.equal(publicBody.pieces_text, '5 Pallets');
 assert.deepEqual(Object.keys(publicBody).sort(), [
   'awb',
+  'consignee_name',
   'destination',
   'final_destination',
   'flight',
@@ -253,9 +294,11 @@ assert.deepEqual(Object.keys(publicBody).sort(), [
   'history',
   'last_synced_at',
   'milestones',
+  'omg_ref',
   'origin',
   'pieces',
   'pieces_text',
+  'shipper_name',
   'status',
   'status_label',
   'weight_kg',
