@@ -1,22 +1,20 @@
 /** Public AWB status shape for the marketing site. No Supabase, no emails. */
 
-export const PUBLIC_AWB_STATUSES = ['booked', 'received', 'departed', 'arrived', 'delivered'] as const;
+export const PUBLIC_AWB_STATUSES = ['booked', 'departed', 'arrived', 'delivered'] as const;
 export type PublicAwbStatus = (typeof PUBLIC_AWB_STATUSES)[number];
 
 export const PUBLIC_HISTORY_LIMIT = 40;
 
 const MILESTONE_LABEL: Record<PublicAwbStatus, string> = {
   booked: 'Booked',
-  received: 'Received',
   departed: 'Departed',
   arrived: 'Arrived',
   delivered: 'Delivered',
 };
 
-/** Rank of the furthest public milestone. `received` is never stored. */
+/** Rank of the furthest public milestone. Gaps stay so removing received does not move the others. */
 const RANK: Record<PublicAwbStatus, number> = {
   booked: 0,
-  received: 1,
   departed: 2,
   arrived: 3,
   delivered: 4,
@@ -312,6 +310,7 @@ function storedRank(status: string | null): number | null {
   switch (status) {
     case 'booked':
     case 'not_tracked':
+    case 'received':
       return RANK.booked;
     case 'departed':
     case 'in_transit':
@@ -493,7 +492,7 @@ export function buildPublicAwbStatus(input: PublicAwbInput): PublicAwbFound {
 
   const milestones: PublicMilestone[] = PUBLIC_AWB_STATUSES.map((key) => {
     const place = key === 'arrived' || key === 'delivered' ? destination : origin;
-    const done = key !== 'received' && rank != null && rank >= RANK[key];
+    const done = rank != null && rank >= RANK[key];
     return {
       key,
       label: MILESTONE_LABEL[key],

@@ -36,7 +36,6 @@ Validation: 3-digit airline prefix + 8-digit serial. The last digit must equal t
   "omg_ref": "OMG12030",
   "milestones": [
     { "key": "booked", "label": "Booked", "done": true, "time": "2026-12-14T02:00:00.000Z", "location_code": "BKK", "location_name": null },
-    { "key": "received", "label": "Received", "done": false, "time": null, "location_code": "BKK", "location_name": null },
     { "key": "departed", "label": "Departed", "done": true, "time": "2026-12-14T18:00:00.000Z", "location_code": "BKK", "location_name": null },
     { "key": "arrived", "label": "Arrived", "done": false, "time": null, "location_code": "ZRH", "location_name": null },
     { "key": "delivered", "label": "Delivered", "done": false, "time": null, "location_code": "ZRH", "location_name": null }
@@ -50,7 +49,7 @@ Validation: 3-digit airline prefix + 8-digit serial. The last digit must equal t
 }
 ```
 
-`status` is `booked`, `departed`, `arrived`, or `delivered`. `received` is only a milestone key.
+`status` is `booked`, `departed`, `arrived`, or `delivered`. Milestones are those four keys, in that order. There is no `received` milestone. Airline tracking does not store a cargo-received status. A stored `received` value, if one ever appears, is shown as `booked`.
 
 `origin`, `destination`, and `final_destination` are `{ "code": string|null, "name": string|null }`. `final_destination` is `null` when there is no distinct onward airport.
 
@@ -120,7 +119,7 @@ Database unavailable.
 | `consignee_name` | `consignee_name`, else `booking_details.consignee` when that value is a name. A pasted address or email is not used |
 | `omg_ref` | `quotation_no` when it matches `OMG` plus 4–8 digits |
 | `milestones[].time` | Earliest `tracking_history.checked_at` for that status. Delivered uses `delivered_at` when that is earlier |
-| `milestones[].location_*` | Origin for booked / received / departed. Airline destination for arrived / delivered. Not a scan location |
+| `milestones[].location_*` | Origin for booked / departed. Airline destination for arrived / delivered. Not a scan location |
 | `history` | `tracking_history` status and time only |
 
 Place `name` is a short place label stored on the booking (for example `Switzerland`). A bare IATA code has `name: null`. There is no airport directory.
@@ -130,14 +129,12 @@ Internal status map:
 | Stored | Public `status` | `status_label` |
 | --- | --- | --- |
 | `not_tracked` | `booked` (milestone done, time usually null) | Booked |
-| `booked` | `booked` | Booked |
+| `booked`, `received` | `booked` | Booked |
 | `departed` | `departed` | Departed |
 | `in_transit` | `departed` | In transit |
 | `arrived` | `arrived` | Arrived |
 | `delivered` | `delivered` | Delivered |
 | `exception` | Furthest status already seen in history, or `booked` if none | Exception |
-
-`received` is always `done: false` and `time: null`. This system does not store a cargo-received status, so `status` is never `"received"`.
 
 History `location_code`, `location_name`, and `flight` are always `null`. Per-event station and flight are not stored. Airline free text is not returned, because it can name a shipper or consignee.
 

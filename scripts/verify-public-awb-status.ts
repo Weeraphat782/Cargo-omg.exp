@@ -132,8 +132,7 @@ const byKey = Object.fromEntries(body.milestones.map((m) => [m.key, m]));
 assert.equal(byKey.booked.done, true);
 assert.equal(byKey.booked.time, '2026-12-14T02:00:00.000Z');
 assert.equal(byKey.booked.location_code, 'BKK');
-assert.equal(byKey.received.done, false);
-assert.equal(byKey.received.time, null);
+assert.equal(byKey.received, undefined);
 assert.equal(byKey.departed.done, true);
 assert.equal(byKey.departed.time, '2026-12-15T01:00:00.000Z');
 assert.equal(byKey.arrived.done, false);
@@ -193,7 +192,16 @@ const delivered = buildPublicAwbStatus(
   })
 );
 assert.equal(delivered.status, 'delivered');
-assert.equal(delivered.milestones.find((m) => m.key === 'received')?.done, false);
+const receivedStored = buildPublicAwbStatus(base({ tracking_status: 'received', history: [] }));
+assert.equal(receivedStored.status, 'booked');
+assert.equal(receivedStored.status_label, 'Booked');
+assert.equal(receivedStored.milestones.some((m) => m.key === 'received'), false);
+
+assert.equal(delivered.milestones.some((m) => m.key === 'received'), false);
+assert.deepEqual(
+  delivered.milestones.map((m) => m.key),
+  ['booked', 'departed', 'arrived', 'delivered']
+);
 assert.equal(delivered.milestones.find((m) => m.key === 'delivered')?.done, true);
 assert.equal(delivered.milestones.find((m) => m.key === 'delivered')?.time, '2026-12-16T08:00:00.000Z');
 
