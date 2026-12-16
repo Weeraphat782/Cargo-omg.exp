@@ -141,11 +141,7 @@ function splitCsv(value: string | undefined): string[] {
 
 export function isPublicAwbOriginAllowed(
   origin: string | null,
-  env: {
-    PUBLIC_AWB_ALLOWED_ORIGINS?: string;
-    PUBLIC_AWB_VERCEL_PROJECT?: string;
-    MARKETING_SITE_ORIGIN?: string;
-  } = process.env
+  env: NodeJS.ProcessEnv = process.env
 ): boolean {
   if (!origin) return false;
   const allowed = new Set([
@@ -166,11 +162,7 @@ export function isPublicAwbOriginAllowed(
 
 export function publicAwbCorsHeaders(
   origin: string | null,
-  env?: {
-    PUBLIC_AWB_ALLOWED_ORIGINS?: string;
-    PUBLIC_AWB_VERCEL_PROJECT?: string;
-    MARKETING_SITE_ORIGIN?: string;
-  }
+  env?: NodeJS.ProcessEnv
 ): Record<string, string> {
   const headers: Record<string, string> = { Vary: 'Origin' };
   if (!origin || !isPublicAwbOriginAllowed(origin, env)) return headers;
@@ -181,7 +173,7 @@ export function publicAwbCorsHeaders(
   return headers;
 }
 
-export function publicAwbRateLimitPerMin(env: { PUBLIC_AWB_RATE_LIMIT_PER_MIN?: string } = process.env): number {
+export function publicAwbRateLimitPerMin(env: NodeJS.ProcessEnv = process.env): number {
   const n = Number(env.PUBLIC_AWB_RATE_LIMIT_PER_MIN);
   if (!Number.isFinite(n) || n < 1) return 30;
   return Math.min(300, Math.floor(n));
